@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>2ch.net</title>
+<meta name="viewport" content="width=device-width">
+<style>
+body{margin:0;font-family:MS PGothic,Arial;background:#EFEFEF;}
+header{background:#003366;color:white;padding:6px;font-weight:bold}
+#board{max-width:900px;margin:auto;background:white;padding:10px}
+.thread{border-bottom:1px solid #ccc;padding:5px}
+.post{font-size:14px;line-height:1.6}
+.num{color:#008800}
+.name{color:#0000cc}
+.time{color:#888}
+.id{color:#006600}
+textarea,input{width:100%;margin:5px 0}
+button{background:#003366;color:white;border:none;padding:5px 10px}
+</style>
+</head>
+<body>
+
+<header>２ちゃんねる風掲示板</header>
+
+<div id="board">
+
+<h3>スレッド作成</h3>
+<input id="title" placeholder="スレッドタイトル">
+<textarea id="body" placeholder="本文"></textarea>
+<button onclick="makeThread()">作成</button>
+
+<hr>
+
+<div id="threads"></div>
+
+</div>
+
+<script>
+// 🔐 匿名ID（端末ごとに固定）
+let myID = localStorage.getItem("2ch_id");
+if(!myID){
+  myID = Math.random().toString(36).substring(2,10).toUpperCase();
+  localStorage.setItem("2ch_id", myID);
+}
+</script>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+// 🔴 Firebase設定を入れる
+const firebaseConfig = {
+  apiKey: "ここ",
+  authDomain: "ここ",
+  projectId: "ここ"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+function makeThread(){
+ let t=title.value, b=body.value;
+ if(!t||!b) return;
+ db.collection("threads").add({
+   title:t,
+   posts:[{text:b,id:myID}],
+   time:Date.now()
+ });
+ title.value=""; body.value="";
+}
+
+function post(id){
+ let v=document.getElementById("p"+id).value;
+ if(!v) return;
+ db.collection("threads").doc(id).update({
+   posts: firebase.firestore.FieldValue.arrayUnion({
+     text:v,
+     id:myID
+   })
+ });
+}
+
+db.collection("threads").orderBy("time","desc").onSnapshot(s=>{
+ let html="";
+ s.forEach(d=>{
+   let t=d.data();
+   html+=`<div class="thread"><b>${t.title}</b><br>`;
+   t.posts.forEach((p,i)=>{
+     html+=`<div class="post">
+     <span class="num">${i+1}</span>
+     <span class="name">名無しさん</span>
+     <span class="time">${new Date().toLocaleString()}</span>
+     <span class="id"> ID:${p.id}</span><br>
+     ${p.text}
+     </div>`;
+   });
+   html+=`<textarea id="p${d.id}"></textarea>
+   <button onclick="post('${d.id}')">書き込む</button></div>`;
+ });
+ document.getElementById("threads").innerHTML=html;
+});
+</script>
+
+</body>
+</html>
